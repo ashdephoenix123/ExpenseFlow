@@ -10,7 +10,7 @@
     "runtimeVersion": "1.1",
     "android": {
       "package": "com.expenseflow",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
