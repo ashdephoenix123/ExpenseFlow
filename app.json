@@ -2,12 +2,12 @@
   "expo": {
     "name": "ExpenseFlow",
     "slug": "expenseflow",
-    "version": "1.1",
+    "version": "1.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "expenseflow",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": "1.1",
+    "runtimeVersion": "1.2",
     "android": {
       "package": "com.expenseflow",
        "versionCode": 12,
