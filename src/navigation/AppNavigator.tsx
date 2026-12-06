@@ -20,10 +20,12 @@ import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { useAuthStore } from '../store/authStore';
 import { theme, useTheme } from '../theme/theme';
+import { CreatePostScreen } from '../screens/CreatePostScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 
 export type RootStackParamList = {
   MainTabs: undefined;
+  CreatePost: undefined;
   AddExpense:
   | {
     editId?: string;
@@ -184,7 +186,7 @@ const TabNavigator = () => {
       <Tab.Screen
         name="Explore"
         component={ExploreScreen}
-        options={{ title: 'Settings', headerShown: false }}
+        options={{ title: 'Explore', headerShown: false }}
       />
       <Tab.Screen
         name="Settings"
@@ -232,6 +234,24 @@ export const AppNavigator = ({ onReady }: { onReady: () => void }) => {
           ) : (
             <>
               <Stack.Screen name="MainTabs" component={TabNavigator} />
+              <Stack.Screen
+                name="CreatePost"
+                component={CreatePostScreen}
+                options={({ navigation }) => ({
+                  presentation: 'card',
+                  headerShown: true,
+                  title: 'Create New Post',
+                  headerBackVisible: false,
+                  headerTintColor: colors.textPrimary,
+                  headerStyle: { backgroundColor: colors.surface },
+                  headerTitleStyle: { fontFamily: theme.fonts.bold },
+                  headerRight: () => (
+                    <Pressable accessible accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={() => navigation.goBack()}>
+                      <Icon name="close" size={24} color={colors.textPrimary} />
+                    </Pressable>
+                  ),
+                })}
+              />
               <Stack.Screen
                 name="AddExpense"
                 component={AddExpenseScreen}

@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { themeFonts, useTheme } from '../theme/theme';
 import { Post } from '../mock/Posts';
 
 interface PostCardProps {
@@ -7,22 +8,24 @@ interface PostCardProps {
 }
 
 export const PostCard = ({ post }: PostCardProps) => {
+    const { colors } = useTheme();
+
     return (
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
             {/* User details */}
             <View style={styles.header}>
                 <Image
                     source={{ uri: post.user.avatarUrl }}
-                    style={styles.avatar}
+                    style={[styles.avatar, { backgroundColor: colors.surfaceContainerHighest }]}
                     cachePolicy="memory-disk"
                     contentFit="cover"
                     transition={200}
                 />
 
                 <View style={styles.userInfo}>
-                    <Text style={styles.name}>{post.user.name}</Text>
+                    <Text style={[styles.name, { color: colors.textPrimary }]}>{post.user.name}</Text>
 
-                    <Text style={styles.timestamp}>
+                    <Text style={[styles.timestamp, { color: colors.onSurfaceVariant }]}>
                         {new Date(post.createdAt).toLocaleDateString()}
                     </Text>
                 </View>
@@ -31,7 +34,7 @@ export const PostCard = ({ post }: PostCardProps) => {
             {/* Post image */}
             <Image
                 source={{ uri: post.imageUrl }}
-                style={styles.postImage}
+                style={[styles.postImage, { backgroundColor: colors.surfaceLow }]}
                 cachePolicy="disk"
                 contentFit="cover"
                 transition={200}
@@ -39,7 +42,7 @@ export const PostCard = ({ post }: PostCardProps) => {
 
             {/* Caption */}
             <View style={styles.captionContainer}>
-                <Text style={styles.caption}>{post.caption}</Text>
+                <Text style={[styles.caption, { color: colors.textSecondary }]}>{post.caption}</Text>
             </View>
         </View>
     );
@@ -47,7 +50,6 @@ export const PostCard = ({ post }: PostCardProps) => {
 
 const styles = StyleSheet.create({
     card: {
-        backgroundColor: '#FFFFFF',
         marginBottom: 12,
         borderRadius: 12,
         overflow: 'hidden',
@@ -62,32 +64,29 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: '#E5E7EB',
     },
     userInfo: {
         flex: 1,
     },
     name: {
         fontSize: 15,
-        fontWeight: '600',
-        color: '#111827',
+        fontFamily: themeFonts.semiBold,
     },
     timestamp: {
         fontSize: 12,
-        color: '#6B7280',
+        fontFamily: themeFonts.regular,
         marginTop: 3,
     },
     postImage: {
         width: '100%',
         aspectRatio: 1,
-        backgroundColor: '#F3F4F6',
     },
     captionContainer: {
         padding: 12,
     },
     caption: {
         fontSize: 14,
+        fontFamily: themeFonts.regular,
         lineHeight: 21,
-        color: '#374151',
     },
 });
