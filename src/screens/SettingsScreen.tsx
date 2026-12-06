@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import {
   View,
+  Image,
   Text,
   StyleSheet,
   Alert,
@@ -11,9 +12,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { File } from 'expo-file-system';
+import { launchImageLibraryAsync } from 'expo-image-picker';
 import { format } from 'date-fns';
 import { theme, useTheme, ThemeColors } from '../theme/theme';
 import { useAuthStore } from '../store/authStore';
@@ -37,6 +40,78 @@ export const SettingsScreen = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [preview, setPreview] = useState<{ userId: string; uri: string } | null>(null);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+  const [draftPhoto, setDraftPhoto] = useState<{ userId: string; uri: string } | null>(null);
+  const draftUri = draftPhoto && draftPhoto.userId === user?.id ? draftPhoto.uri : undefined;
+  const avatarUri = draftUri ?? (preview && preview.userId === user?.id ? preview.uri : undefined);
+  const userId = user?.id;
+  const avatarRevision = useRef(0);
+
+  useFocusEffect(useCallback(() => {
+    if (!userId) return;
+    let active = true;
+    const revision = avatarRevision.current;
+    const loadPhoto = async () => {
+      const { data } = await supabase.storage.from('avatars')
+        .createSignedUrl(`${userId}/avatar`, 3600);
+      if (data && active && revision === avatarRevision.current) {
+        setPreview({ userId, uri: data.signedUrl });
+      }
+    };
+    void loadPhoto();
+    return () => { active = false; };
+  }, [userId]));
+
+  const chooseProfilePhoto = async () => {
+    if (!user || pickingPhoto || deleting) return;
+    setPickingPhoto(true);
+    try {
+      const selection = await launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (selection.canceled) return;
+      const file = new File(selection.assets[0].uri);
+      if (!file.type.startsWith('image/')) {
+        Alert.alert('Profile photo', 'Please choose an image file.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        Alert.alert('Profile photo', 'Choose an image that is 5 MB or smaller.');
+        return;
+      }
+      setDraftPhoto({ userId: user.id, uri: file.uri });
+    } catch (error) {
+      Alert.alert('Could not open photo', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setPickingPhoto(false);
+    }
+  };
+
+  const saveProfilePhoto = async () => {
+    if (!user || !draftUri || pickingPhoto || deleting) return;
+    setPickingPhoto(true);
+    try {
+      const file = new File(draftUri);
+      const { error } = await supabase.storage.from('avatars')
+        .upload(`${user.id}/avatar`, await file.arrayBuffer(), {
+          contentType: file.type,
+          cacheControl: '0',
+          upsert: true,
+        });
+      if (error) throw error;
+      avatarRevision.current += 1;
+      setPreview({ userId: user.id, uri: file.uri });
+      setDraftPhoto(null);
+    } catch (error) {
+      Alert.alert('Could not save profile photo', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setPickingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     fetchCategories();
@@ -61,6 +136,7 @@ export const SettingsScreen = () => {
   };
 
   const handleDeleteAccount = async () => {
+    if (!user || deleting || pickingPhoto) return;
     if (confirmText !== 'DELETE') {
       Alert.alert('Error', 'Please type DELETE to confirm.');
       return;
@@ -68,6 +144,11 @@ export const SettingsScreen = () => {
 
     setDeleting(true);
     try {
+      const { error: photoError } = await supabase.storage.from('avatars')
+        .remove([`${user.id}/avatar`]);
+      if (photoError) throw photoError;
+      avatarRevision.current += 1;
+      setPreview(null);
       const { error } = await supabase.rpc('delete_user_account');
       if (error) {
         Alert.alert('Error', error.message);
@@ -108,7 +189,7 @@ export const SettingsScreen = () => {
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 10) }]}>
       {/* ── Top Navigation Bar ── */}
-      <View style={styles.topBar}>
+      {/* <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <TouchableOpacity
             style={styles.navIconBtn}
@@ -125,7 +206,7 @@ export const SettingsScreen = () => {
           </TouchableOpacity>
           <Text style={styles.appTitle}>ExpenseFlow</Text>
         </View>
-      </View>
+      </View> */}
 
       <ScrollView
         style={styles.scrollArea}
@@ -142,9 +223,47 @@ export const SettingsScreen = () => {
 
         {/* ── User Profile Card ── */}
         <View style={styles.profileCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitialsText}>{userInitials}</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.avatarCircle}
+            onPress={chooseProfilePhoto}
+            disabled={pickingPhoto || deleting || !user}
+            accessibilityRole="button"
+            accessibilityLabel="Choose profile photo"
+          >
+            {avatarUri ? (
+              <Image
+                source={{ uri: avatarUri }}
+                style={styles.avatarImage}
+                resizeMode="cover"
+                onError={() => {
+                  if (draftUri) {
+                    setDraftPhoto(current => current?.uri === draftUri ? null : current);
+                  } else {
+                    setPreview(current => current?.uri === avatarUri ? null : current);
+                  }
+                }}
+              />
+            ) : (
+              <Text style={styles.avatarInitialsText}>{userInitials}</Text>
+            )}
+            <View style={styles.editAvatarBadge}>
+              {pickingPhoto
+                ? <ActivityIndicator size={12} color={colors.onPrimary} />
+                : <Icon name="pencil" size={12} color={colors.onPrimary} />}
+            </View>
+          </TouchableOpacity>
+          {draftUri && (
+            <View style={[styles.modalActionRow, styles.photoActions]}>
+              <TouchableOpacity accessibilityRole="button" style={styles.modalCancelBtn}
+                disabled={pickingPhoto} onPress={() => setDraftPhoto(null)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={[styles.modalCancelBtn, { backgroundColor: colors.primary }]}
+                disabled={pickingPhoto} onPress={saveProfilePhoto}>
+                <Text style={[styles.modalCancelText, { color: colors.onPrimary }]}>Save photo</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <View style={styles.profileInfoCol}>
             <View style={styles.nameRow}>
               <Text style={styles.profileName} numberOfLines={1}>
@@ -588,7 +707,6 @@ const getStyles = (colors: ThemeColors, isDark: boolean) =>
 
     // ── User Profile Card ──
     profileCard: {
-      flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.surfaceContainer,
       borderRadius: 20,
@@ -604,23 +722,46 @@ const getStyles = (colors: ThemeColors, isDark: boolean) =>
       elevation: 2,
     },
     avatarCircle: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width: 96,
+      height: 96,
+      borderRadius: 48,
       backgroundColor: isDark ? '#211F1E' : '#18181B',
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: isDark ? 2 : 0,
       borderColor: colors.primary,
     },
+    avatarImage: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 48,
+    },
+    editAvatarBadge: {
+      position: 'absolute',
+      right: 1,
+      bottom: 1,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.card,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     avatarInitialsText: {
-      fontSize: 18,
+      fontSize: 32,
       fontFamily: theme.fonts.bold,
       color: isDark ? colors.primary : '#FFFFFF',
     },
+    photoActions: {
+      marginTop: 12,
+      maxWidth: 260,
+    },
     profileInfoCol: {
-      marginLeft: 14,
-      flex: 1,
+      marginTop: 12,
+      alignSelf: 'stretch',
+      alignItems: 'center',
     },
     nameRow: {
       flexDirection: 'row',
@@ -628,6 +769,7 @@ const getStyles = (colors: ThemeColors, isDark: boolean) =>
       gap: 6,
     },
     profileName: {
+      flexShrink: 1,
       fontSize: 16,
       fontFamily: theme.fonts.bold,
       color: colors.textPrimary,
