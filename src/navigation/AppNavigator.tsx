@@ -20,6 +20,7 @@ import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { useAuthStore } from '../store/authStore';
 import { theme, useTheme } from '../theme/theme';
+import ExploreScreen from '../screens/ExploreScreen';
 
 export type RootStackParamList = {
   MainTabs: undefined;
@@ -51,6 +52,7 @@ export type MainTabParamList = {
   Settings: undefined;
   Home?: undefined;
   Monthly?: undefined;
+  Explore?: undefined
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -109,8 +111,8 @@ const TabNavigator = () => {
                   backgroundColor: focused
                     ? colors.primary
                     : isDark
-                    ? colors.surfaceElevated
-                    : '#71717A',
+                      ? colors.surfaceElevated
+                      : '#71717A',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -180,6 +182,11 @@ const TabNavigator = () => {
         options={{ title: 'Ask AI', headerShown: false }}
       />
       <Tab.Screen
+        name="Explore"
+        component={ExploreScreen}
+        options={{ title: 'Settings', headerShown: false }}
+      />
+      <Tab.Screen
         name="Settings"
         component={SettingsScreen}
         options={{ title: 'Settings', headerShown: false }}
@@ -187,9 +194,7 @@ const TabNavigator = () => {
     </Tab.Navigator>
   );
 };
-import * as SplashScreen from 'expo-splash-screen';
-
-export const AppNavigator = () => {
+export const AppNavigator = ({ onReady }: { onReady: () => void }) => {
   const { session, initialized, initialize, pendingPasswordReset } =
     useAuthStore();
   const { colors, isDark } = useTheme();
@@ -214,12 +219,7 @@ export const AppNavigator = () => {
   if (!initialized) return null;
 
   return (
-    <NavigationContainer
-      theme={MyTheme}
-      onReady={() => {
-        SplashScreen.hideAsync().catch(() => {});
-      }}
-    >
+    <NavigationContainer theme={MyTheme} onReady={onReady}>
       <Stack.Navigator
         screenOptions={{ headerShown: false, presentation: 'modal' }}
       >

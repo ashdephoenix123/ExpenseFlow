@@ -1,19 +1,26 @@
-import { useEffect } from 'react';
-import { StatusBar, useColorScheme, Linking } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
+import {
+  AnimatedSplashScreen,
+  SPLASH_BACKGROUND_COLOR,
+} from './src/components/AnimatedSplashScreen';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { supabase } from './src/services/supabase';
 import { updateService } from './src/services/updateService';
 import { useAuthStore } from './src/store/authStore';
-import { useTheme } from './src/theme/theme';
+import { useTheme, useThemeStore } from './src/theme/theme';
 import * as Sentry from '@sentry/react-native';
 
 // Keep splash screen visible until initial resources are loaded
 SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: 0, fade: false });
+
+let didFinishLaunchSplash = false;
 
 async function handleDeepLinkUrl(url: string) {
   console.log('[DeepLink] Received URL:', url);
@@ -81,6 +88,15 @@ function App() {
   });
 
   const { isDark, colors } = useTheme();
+  const themeReady = useThemeStore((state) => state.initialized);
+  const [navigationReady, setNavigationReady] = useState(false);
+  const [showSplash, setShowSplash] = useState(!didFinishLaunchSplash);
+
+  const handleNavigationReady = useCallback(() => setNavigationReady(true), []);
+  const handleSplashFinish = useCallback(() => {
+    didFinishLaunchSplash = true;
+    setShowSplash(false);
+  }, []);
 
   // Pull any published JS update in the background; it applies on next launch.
   useEffect(() => {
@@ -92,16 +108,32 @@ function App() {
   }
 
   return (
-    <PaperProvider>
-      <SafeAreaProvider>
-        <StatusBar
-          barStyle={isDark ? 'light-content' : 'dark-content'}
-          backgroundColor={colors.background}
+    <View style={styles.root}>
+      <PaperProvider>
+        <SafeAreaProvider
+          accessibilityElementsHidden={showSplash}
+          importantForAccessibility={showSplash ? 'no-hide-descendants' : 'auto'}>
+          <StatusBar
+            barStyle={showSplash || isDark ? 'light-content' : 'dark-content'}
+            backgroundColor={showSplash ? SPLASH_BACKGROUND_COLOR : colors.background}
+          />
+          <AppNavigator onReady={handleNavigationReady} />
+        </SafeAreaProvider>
+      </PaperProvider>
+      {showSplash && (
+        <AnimatedSplashScreen
+          ready={navigationReady && themeReady}
+          onFinish={handleSplashFinish}
         />
-        <AppNavigator />
-      </SafeAreaProvider>
-    </PaperProvider>
+      )}
+    </View>
   );
 }
 
-export default Sentry.wrap(App); 
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
+
+export default Sentry.wrap(App);
