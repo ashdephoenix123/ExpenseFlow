@@ -23,6 +23,7 @@ import { useAuthStore } from '../store/authStore';
 import { useCategoryStore } from '../store/categoryStore';
 import { useAccountStore } from '../store/accountStore';
 import { supabase } from '../services/supabase';
+import { pickPostPhoto, removePostMedia, syncAuthorPhoto } from '../services/posts';
 import { RootStackParamList } from '../navigation/AppNavigator';
 
 export const SettingsScreen = () => {
@@ -47,6 +48,19 @@ export const SettingsScreen = () => {
   const avatarUri = draftUri ?? (preview && preview.userId === user?.id ? preview.uri : undefined);
   const userId = user?.id;
   const avatarRevision = useRef(0);
+  const [choosingPost, setChoosingPost] = useState(false);
+  const startPost = async () => {
+    if (choosingPost || !user) return;
+    setChoosingPost(true);
+    try {
+      const imageUri = await pickPostPhoto();
+      if (imageUri) navigation.navigate('CreatePost', { imageUri });
+    } catch {
+      Alert.alert('Could not open post image', 'Please choose another image or try again.');
+    } finally {
+      setChoosingPost(false);
+    }
+  };
 
   useFocusEffect(useCallback(() => {
     if (!userId) return;
@@ -106,6 +120,11 @@ export const SettingsScreen = () => {
       avatarRevision.current += 1;
       setPreview({ userId: user.id, uri: file.uri });
       setDraftPhoto(null);
+      try {
+        await syncAuthorPhoto(user.id, file.uri);
+      } catch {
+        Alert.alert('Profile photo saved', 'Your Explore photo could not be updated. It will sync when you next publish.');
+      }
     } catch (error) {
       Alert.alert('Could not save profile photo', error instanceof Error ? error.message : 'Please try again.');
     } finally {
@@ -144,6 +163,7 @@ export const SettingsScreen = () => {
 
     setDeleting(true);
     try {
+      await removePostMedia(user.id);
       const { error: photoError } = await supabase.storage.from('avatars')
         .remove([`${user.id}/avatar`]);
       if (photoError) throw photoError;
@@ -293,6 +313,12 @@ export const SettingsScreen = () => {
         </View>
 
         {/* ── SECTION 1: ACCOUNT & PREFERENCES ── */}
+        <TouchableOpacity accessibilityRole="button" onPress={startPost}
+          disabled={choosingPost || deleting || !user} style={styles.uploadPost}>
+          <Text style={{ color: colors.onPrimary, fontFamily: theme.fonts.bold }}>
+            {choosingPost ? 'Opening image…' : 'Upload Post'}
+          </Text>
+        </TouchableOpacity>
         <Text style={styles.sectionHeaderLabel}>ACCOUNT & PREFERENCES</Text>
         <View style={styles.groupCard}>
           {/* Appearance (Theme Toggle) */}
@@ -706,6 +732,10 @@ const getStyles = (colors: ThemeColors, isDark: boolean) =>
     },
 
     // ── User Profile Card ──
+    uploadPost: {
+      marginHorizontal: 20, marginBottom: 20, padding: 14, borderRadius: 12,
+      alignItems: 'center', backgroundColor: colors.primary,
+    },
     profileCard: {
       alignItems: 'center',
       backgroundColor: colors.surfaceContainer,

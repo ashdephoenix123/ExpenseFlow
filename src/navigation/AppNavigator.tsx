@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 import React, { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +25,8 @@ import { CreatePostScreen } from '../screens/CreatePostScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 
 export type RootStackParamList = {
-  MainTabs: undefined;
-  CreatePost: undefined;
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  CreatePost: { imageUri: string };
   AddExpense:
   | {
     editId?: string;

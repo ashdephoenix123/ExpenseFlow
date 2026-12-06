@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { themeFonts, useTheme } from '../theme/theme';
-import { Post } from '../mock/Posts';
+import type { FeedPost } from '../services/posts';
 
 interface PostCardProps {
-    post: Post;
+    post: FeedPost;
 }
 
 export const PostCard = ({ post }: PostCardProps) => {
@@ -14,13 +14,19 @@ export const PostCard = ({ post }: PostCardProps) => {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
             {/* User details */}
             <View style={styles.header}>
-                <Image
+                {post.user.avatarUrl ? <Image
                     source={{ uri: post.user.avatarUrl }}
                     style={[styles.avatar, { backgroundColor: colors.surfaceContainerHighest }]}
                     cachePolicy="memory-disk"
                     contentFit="cover"
                     transition={200}
-                />
+                /> : (
+                    <View style={[styles.avatar, { backgroundColor: colors.surfaceContainerHighest }]}>
+                        <Text style={{ color: colors.textPrimary, fontFamily: themeFonts.semiBold }}>
+                            {post.user.name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+                        </Text>
+                    </View>
+                )}
 
                 <View style={styles.userInfo}>
                     <Text style={[styles.name, { color: colors.textPrimary }]}>{post.user.name}</Text>
@@ -61,6 +67,8 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     avatar: {
+        alignItems: 'center',
+        justifyContent: 'center',
         width: 44,
         height: 44,
         borderRadius: 22,
